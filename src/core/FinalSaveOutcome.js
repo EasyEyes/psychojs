@@ -1,8 +1,11 @@
 import { serializeError } from "../util/errorSerialization.js";
 import { ExperimentHandler } from "../data/ExperimentHandler.js";
 
+const fallbackArrivalEpochMs = Date.now();
 const nowMs = () =>
-	typeof performance !== "undefined" ? performance.now() : Date.now();
+	typeof performance !== "undefined"
+		? performance.now()
+		: Date.now() - fallbackArrivalEpochMs;
 const seconds = ms => Math.max(0, Math.round(ms) / 1000);
 
 // The canonical save stages, in quit() order.
@@ -19,7 +22,16 @@ const STAGE_FIELDS = ({ status, attempts, durationSec, error }) => ({
 export class FinalSaveOutcome {
 	constructor(psychoJS) {
 		this._psychoJS = psychoJS;
-		this._state = { version: 1, outcomeUploadErrors: [] };
+		this._finalSaveStartedAt = null;
+		this._state = {
+			version: 1,
+			outcomeUploadErrors: [],
+			durationOfExperimentToCompletionSec: 0,
+			durationOfFinalSaveSec: 0,
+			durationOfCsvUploadSec: 0,
+			durationOfLogUploadSec: 0,
+			durationOfSessionCloseSec: 0,
+		};
 		for (const stage of STAGES) this._state[stage] = this._stage("pending");
 	}
 
@@ -29,6 +41,7 @@ export class FinalSaveOutcome {
 
 	begin(stage) {
 		const current = this._state[stage];
+		if (this._finalSaveStartedAt === null) this._finalSaveStartedAt = nowMs();
 		this._state[stage] = {
 			...current,
 			status: "inProgress",
@@ -36,6 +49,7 @@ export class FinalSaveOutcome {
 			attempts: current.attempts + 1,
 			startedAt: nowMs(),
 		};
+		this._refreshDurations();
 		// Pending only: the in-progress state must not be frozen into the
 		// uploaded CSV (save() serializes committed rows during csvUpload).
 		this._writeMainColumn(false);
@@ -58,14 +72,35 @@ export class FinalSaveOutcome {
 			durationSec: seconds(nowMs() - (current.startedAt ?? nowMs())),
 			error,
 		};
+		this._refreshDurations();
 		this._writeMainColumn(true);
 		await this._upload(stage);
+	}
+
+	_refreshDurations() {
+		const now = nowMs();
+		this._state.durationOfExperimentToCompletionSec = seconds(now);
+		this._state.durationOfFinalSaveSec =
+			this._finalSaveStartedAt === null
+				? 0
+				: seconds(now - this._finalSaveStartedAt);
+		for (const stage of STAGES) {
+			const suffix = stage[0].toUpperCase() + stage.slice(1);
+			this._state[`durationOf${suffix}Sec`] =
+				this._state[stage].durationSec;
+		}
 	}
 
 	_json() {
 		const json = {
 			version: this._state.version,
 			outcomeUploadErrors: this._state.outcomeUploadErrors,
+			durationOfExperimentToCompletionSec:
+				this._state.durationOfExperimentToCompletionSec,
+			durationOfFinalSaveSec: this._state.durationOfFinalSaveSec,
+			durationOfCsvUploadSec: this._state.durationOfCsvUploadSec,
+			durationOfLogUploadSec: this._state.durationOfLogUploadSec,
+			durationOfSessionCloseSec: this._state.durationOfSessionCloseSec,
 		};
 		for (const stage of STAGES) json[stage] = STAGE_FIELDS(this._state[stage]);
 		return JSON.stringify(json);

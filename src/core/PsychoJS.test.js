@@ -212,6 +212,38 @@ describe("PsychoJS.quit() — finalSaveOutcomeJSON", () => {
     ).toMatchObject({ csvUpload: { status: "succeeded" } });
   });
 
+  test("sidecar records arrival-based completion and upload durations without a second results save", async () => {
+    const { instance, save } = makeQuitStub();
+    serverEnvironment(instance);
+    let now = 100_000;
+    const clock = jest
+      .spyOn(performance, "now")
+      .mockImplementation(() => (now += 250));
+
+    try {
+      await instance.quit({ isCompleted: true });
+
+      const calls = instance._serverManager.uploadData.mock.calls.filter(
+        ([key]) => key === "test-results.finalSaveOutcome.json",
+      );
+      const outcome = JSON.parse(calls[calls.length - 1][1]);
+      expect(outcome.durationOfExperimentToCompletionSec).toBeGreaterThan(100);
+      expect(outcome.durationOfFinalSaveSec).toBeGreaterThan(0);
+      expect(outcome.durationOfCsvUploadSec).toBe(
+        outcome.csvUpload.durationSec,
+      );
+      expect(outcome.durationOfLogUploadSec).toBe(
+        outcome.logUpload.durationSec,
+      );
+      expect(outcome.durationOfSessionCloseSec).toBe(
+        outcome.sessionClose.durationSec,
+      );
+      expect(save).toHaveBeenCalledTimes(1);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   test("outcome-sidecar failure never blocks normal completion", async () => {
     const { instance } = makeQuitStub();
     serverEnvironment(instance);

@@ -270,8 +270,12 @@ export class ExperimentHandler extends PsychObject
 		{
 			if (this.extraInfo.hasOwnProperty(a))
 			{
-				// Record the time NOW, vs at the start of the experiment
-				const val = a === "date" ? this.getDateTimeString() : this.extraInfo[a];
+				// The first row records navigation arrival; later rows record their event time.
+				const val = a === "date"
+					? (this._trialsData.length === 0
+						? this.getArrivalDateTimeString()
+						: this.getDateTimeString())
+					: this.extraInfo[a];
 				this._currentTrialData[a] = val;
 			}
 		}
@@ -284,6 +288,17 @@ export class ExperimentHandler extends PsychObject
 
   	getDateTimeString() {
 		return MonotonicClock.getDateStr() + " " + MonotonicClock.getTimeZone();
+	}
+
+	getArrivalDateTimeString() {
+		const arrival = new Date(
+			Number.isFinite(performance.timeOrigin) ? performance.timeOrigin : Date.now(),
+		);
+		return (
+			MonotonicClock.getDateStr(arrival) +
+			" " +
+			MonotonicClock.getTimeZone("en-CA", {}, arrival)
+		);
 	}
 	/**
 	 * Save the results of the experiment.

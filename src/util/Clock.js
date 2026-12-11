@@ -74,9 +74,8 @@ export class MonotonicClock
 	 * @param {object} options - An object with detailed date and time styling information.
 	 * @return {string} The current timestamp in the chosen format.
 	 */
-	static getDate(locales = "en-CA", optionsMaybe)
+	static getDate(locales = "en-CA", optionsMaybe, date = new Date())
 	{
-		const date = new Date();
 		const options = Object.assign({
 			hour12: false,
 			year: "numeric",
@@ -93,9 +92,7 @@ export class MonotonicClock
 		return dateTimeFormat.format(date);
 	}
 
-	static getTimeZone(locales = "en-CA", optionsMaybe = {}) {
-		// Create a new Date object
-		const date = new Date();
+	static getTimeZone(locales = "en-CA", optionsMaybe = {}, date = new Date()) {
 		// Merge default options with any provided options
 		const options = Object.assign({
 			timeZoneName: "shortOffset"
@@ -126,10 +123,10 @@ export class MonotonicClock
 	 * @static
 	 * @return {string} A string representing the current time formatted as YYYY-MM-DD_HH[h]mm.ss.sss
 	 */
-	static getDateStr()
+	static getDateStr(date = new Date())
 	{
 		// yyyy-mm-dd, hh:mm:ss.sss
-		return MonotonicClock.getDate()
+		return MonotonicClock.getDate("en-CA", undefined, date)
 			// yyyy-mm-dd_hh:mm:ss.sss
 			.replace(", ", "_")
 			// yyyy-mm-dd_hh[h]mm:ss.sss
